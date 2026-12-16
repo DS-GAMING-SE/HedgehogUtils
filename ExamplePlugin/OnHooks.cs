@@ -32,6 +32,10 @@ namespace HedgehogUtils
             RecalculateStatsAPI.GetStatCoefficients += RecalculateStats;
             On.RoR2.CharacterBody.RecalculateStats += RecalcStatAPIDoesntHaveAcceleration;
 
+            // Why are these two separate methods anyway? Weren't they both added in HC?
+            On.RoR2.CharacterBody.CheckInvincible += CheckInvincibleForms;
+            On.RoR2.Util.IsBodyInvincible += IsBodyInvincibleForms;
+
             On.RoR2.Util.GetBestBodyName += SuperNamePrefix;
 
             Stage.onServerStageBegin += StageBegin;
@@ -49,7 +53,9 @@ namespace HedgehogUtils
             On.EntityStates.SolusHeart.Death.SolusHeartDeathSequence.Start.OnEnter += SolusHeart3DefeatedVoiceline;
             On.EntityStates.SolusHeart.SolusHeartTransformationBaseState.OnEnter += SolusHeartPhaseStartVoiceline;
             On.RoR2.SolusWing.SolusWingWeakPointsController.onWeakpointDestroyedServer += SolusWingWeakPointDefeatedVoiceline;
+            On.RoR2.Quests.TrialQuests.TrialQuestSoulSpeedRun.OnPlayerEntered += WonRaceVoiceline;
         }
+
         private static void DontDieWhileLaunched(On.RoR2.HealthComponent.orig_StartDeath orig, HealthComponent self)
         {
             if (self.body && self.body.HasBuff(Buffs.launchedBuff) || self.body.HasBuff(Buffs.suppressDeathBuff))
@@ -132,9 +138,10 @@ namespace HedgehogUtils
             ILCursor c = new ILCursor(il);
             Instruction takeDamageForce = null;
             int compilerGeneratedClassIndex = -1;
-            if (/*c.TryGotoNext(x => x.MatchCallOrCallvirt(AccessTools.Method(typeof(HealthComponent),
-                nameof(HealthComponent.TakeDamageForce), [typeof(DamageInfo), typeof(bool), typeof(bool)]))*/
-                c.TryGotoNext(x => x.MatchLdloca(out compilerGeneratedClassIndex),
+
+            // turn if (!damageInfo.canRejectForce) { TakeDamageForce(); }
+            // into if ((!alive && body.HasBuff(suppressDeathBuff)) || !damageInfo.canRejectForce) { TakeDamageForce(); }
+            if (c.TryGotoNext(x => x.MatchLdloca(out compilerGeneratedClassIndex),
                 x => x.MatchLdarg(1), 
                 x => x.MatchStfld(out var field) && field.Name.Equals("damageInfo"))
                 &&
@@ -145,8 +152,6 @@ namespace HedgehogUtils
                 x => x.MatchLdfld(typeof(DamageInfo), nameof(DamageInfo.canRejectForce)),
                 x => x.MatchBrtrue(out _)))
             {
-                // turn if (!damageInfo.canRejectForce) { TakeDamageForce(); }
-                // into if ((!alive && body.HasBuff(suppressDeathBuff)) || !damageInfo.canRejectForce) { TakeDamageForce(); }
                 c.MoveAfterLabels();
                 c.Emit(OpCodes.Ldarg_0);
                 c.Emit<HealthComponent>(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(HealthComponent), nameof(HealthComponent.alive)).Name);
@@ -210,6 +215,15 @@ namespace HedgehogUtils
             {
                 self.acceleration *= 5;
             }
+        }
+
+        private static bool CheckInvincibleForms(On.RoR2.CharacterBody.orig_CheckInvincible orig, CharacterBody self)
+        {
+            return orig(self) || (self.TryGetComponent<FormComponent>(out var formComponent) && formComponent.activeForm && formComponent.activeForm.invincible);
+        }
+        private static bool IsBodyInvincibleForms(On.RoR2.Util.orig_IsBodyInvincible orig, CharacterBody characterBody)
+        {
+            return orig(characterBody) || (characterBody.TryGetComponent<FormComponent>(out var formComponent) && formComponent.activeForm && formComponent.activeForm.invincible);
         }
 
         public static void LookingGlassSetup()
@@ -312,7 +326,7 @@ namespace HedgehogUtils
 
             emeraldSpawner.FilterOwnedEmeralds();
 
-            if (SuperSonicHandler.available.Count > 0 && scene && scene.sceneType == SceneType.Stage && !scene.cachedName.Contains("moon") && !scene.cachedName.Contains("voidraid") && !scene.cachedName.Contains("voidstage"))
+            if (ShouldSpawnChaosEmeralds(scene))
             {
                 int maxEmeralds = Run.instance is InfiniteTowerRun ? Config.EmeraldsPerSimulacrumStage().Value : Config.EmeraldsPerStage().Value;
                 SpawnCard spawnCard = ScriptableObject.CreateInstance<SpawnCard>();
@@ -329,6 +343,10 @@ namespace HedgehogUtils
             }
             #endregion
             #endregion
+        }
+        private static bool ShouldSpawnChaosEmeralds(SceneDef scene)
+        {
+            return SuperSonicHandler.available.Count > 0 && scene && scene.sceneType == SceneType.Stage && !scene.cachedName.Contains("moon") && !scene.cachedName.Contains("voidraid") && !scene.cachedName.Contains("voidstage");
         }
 
         private static bool CanApplyAmmoPackToBoost(On.RoR2.GenericSkill.orig_CanApplyAmmoPack orig, GenericSkill self)
@@ -401,6 +419,14 @@ namespace HedgehogUtils
             if (VoicelineManager.instance && NetworkServer.active)
             {
                 VoicelineManager.instance.SendFinalBossDefeatedEvent(FinalBoss.SolusWingWeakPoint);
+            }
+        }
+        private static void WonRaceVoiceline(On.RoR2.Quests.TrialQuests.TrialQuestSoulSpeedRun.orig_OnPlayerEntered orig, RoR2.Quests.TrialQuests.TrialQuestSoulSpeedRun self, CharacterBody body)
+        {
+            orig(self, body);
+            if (VoicelineManager.instance)
+            {
+                //VoicelineManager.instance.SendFinalBossDefeatedEvent(FinalBoss.SolusHeart3);
             }
         }
     }

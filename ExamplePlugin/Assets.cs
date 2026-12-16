@@ -34,8 +34,8 @@ namespace HedgehogUtils
         {
             LoadAssetBundle();
             LoadSoundbank();
-            Miscellaneous();
             BoostAndLaunch();
+            Miscellaneous();
             SuperForm();
         }
 
@@ -647,6 +647,10 @@ namespace HedgehogUtils
         public static GameObject lockOnIndicator;
         public static Material lockOnUIRemap;
         public static Material glitchOverlayMaterial;
+        public static Material windSpiralMaterial;
+        public static Material genericStrongSparkleMaterial;
+        public static Material genericRingMaterial;
+        public static Material genericStrongGlowMaterial;
         public static void Miscellaneous()
         {
             rainbowGlowMaterial = new Material(Addressables.LoadAssetAsync<Material>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_DLC2_Elites_EliteBead.matEliteBeadSpikeGrowthRing_mat).WaitForCompletion());
@@ -717,6 +721,37 @@ namespace HedgehogUtils
             glitchOverlayMaterial.SetFloat("_DistortionStrength", 0.5f);
             glitchOverlayMaterial.EnableKeyword("USE_CLOUDS");
             glitchOverlayMaterial.EnableKeyword("CLOUDOFFSET");
+
+            windSpiralMaterial = new Material(boostMaterialBase);
+            windSpiralMaterial.name = "matHedgehogUtilsWindSpiral";
+            windSpiralMaterial.SetTexture("_MainTex", AssetAsyncReferenceManager<Texture>.LoadAsset(new AssetReferenceT<Texture>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Common_VFX.texOmniRadialSlash2Mask_png)).WaitForCompletion());
+            windSpiralMaterial.SetTextureScale("_MainTex", new Vector2(3, 1));
+            windSpiralMaterial.SetFloat("_AlphaBoost", 8f);
+
+            genericStrongSparkleMaterial = new Material(AssetAsyncReferenceManager<Material>.LoadAsset(new AssetReferenceT<Material>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_DLC2_FalseSonBoss.matLunarGazeFireLaser1_mat)).WaitForCompletion());
+            genericStrongSparkleMaterial.name = "matHedgehogUtilsGenericStrongSparkle";
+            genericStrongSparkleMaterial.SetTexture("_RemapTex", AssetAsyncReferenceManager<Texture>.LoadAsset(new AssetReferenceT<Texture>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Common_ColorRamps.texRampDefault_png)).WaitForCompletion());
+            genericStrongSparkleMaterial.DisableKeyword("DISABLEREMAP");
+            genericStrongSparkleMaterial.SetInt("_ZTest", 8);
+            genericStrongSparkleMaterial.SetFloat("_InvFade", 0.25f);
+            genericStrongSparkleMaterial.SetFloat("_DepthOffset", -5f);
+            genericStrongSparkleMaterial.EnableKeyword("VERTEXCOLOR");
+            genericStrongSparkleMaterial.SetInt("_DstBlend", 10);
+
+            genericRingMaterial = new Material(AssetAsyncReferenceManager<Material>.LoadAsset(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_BFG.matBeamSphereBeam_mat).WaitForCompletion());
+            genericRingMaterial.name = "matHedgehogUtilsGenericRing";
+            genericRingMaterial.SetTexture("_RemapTex", AssetAsyncReferenceManager<Texture>.LoadAsset(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Common_ColorRamps.texRampTritone_png).WaitForCompletion());
+            genericRingMaterial.SetVector("_CutoffScroll", new Vector4(-20, 0, 10, 0));
+            genericRingMaterial.EnableKeyword("VERTEXCOLOR");
+
+            genericStrongGlowMaterial = new Material(AssetAsyncReferenceManager<Material>.LoadAsset(RoR2BepInExPack.GameAssetPathsBetter.RoR2_DLC3_SolusHeart.matSolusHeartEyeBlink_mat).WaitForCompletion());
+            genericStrongGlowMaterial.name = "matHedgehogUtilsGenericStrongGlow";
+            genericStrongGlowMaterial.SetColor("_TintColor", Color.white);
+            genericStrongGlowMaterial.SetFloat("_InvFade", 1f);
+            genericStrongGlowMaterial.SetFloat("_Boost", 20f);
+            genericStrongGlowMaterial.SetInt("_ZTest", 8);
+            genericStrongGlowMaterial.SetFloat("_DepthOffset", -5f);
+            genericStrongGlowMaterial.EnableKeyword("VERTEXCOLOR");
         }
         private static SpriteRenderer LockOnNibs(Transform nibHolder, Sprite sprite)
         {

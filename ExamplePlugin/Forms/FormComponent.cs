@@ -182,15 +182,21 @@ namespace HedgehogUtils.Forms
 
         public void Transform(FormDef form)
         {
+            Transform(form, EntityStateCatalog.InstantiateState(form.transformState.stateType));
+        }
+        public void Transform(FormDef form, EntityState state)
+        {
             if (!bodyState) { return; }
             if (!Forms.GetFormHandler(form.formIndex)) { return; }
             bool transformSuccess;
-            if (form.transformState.stateType != null)
+            if (state != null)
             {
-                TransformationBase transformState = (TransformationBase)EntityStateCatalog.InstantiateState(form.transformState.stateType);
-                transformState.fromTeamSuper = Forms.GetFormHandler(form.formIndex).teamSuper;
+                if (state is TransformationBase transformBaseState)
+                {
+                    transformBaseState.fromTeamSuper = Forms.GetFormHandler(form.formIndex).teamSuper;
+                }
 
-                transformSuccess = bodyState.SetInterruptState(transformState, InterruptPriority.Frozen);
+                transformSuccess = bodyState.SetInterruptState(state, InterruptPriority.Frozen);
             }
             else
             {

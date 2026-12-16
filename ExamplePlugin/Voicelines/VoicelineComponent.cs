@@ -151,5 +151,24 @@ namespace HedgehogUtils.Voicelines
             UnloadSoundBank();
             UnsubscribeEvents();
         }
+        [Tooltip("This method will only be accurate when used in response to a global voiceline event, since that is when the nearbyVoices list is updated.")]
+        public bool IsCharacterNearby(string bodyName, out VoicelineComponent voicelineComponent)
+        {
+            return IsCharacterNearby(BodyCatalog.FindBodyIndex(bodyName), out voicelineComponent);
+        }
+        [Tooltip("This method will only be accurate when used in response to a global voiceline event, since that is when the nearbyVoices list is updated.")]
+        public bool IsCharacterNearby(BodyIndex bodyIndex, out VoicelineComponent voicelineComponent)
+        {
+            voicelineComponent = null;
+            foreach (var voice in nearbyVoices)
+            {
+                if (voice.characterBody.bodyIndex == bodyIndex) 
+                {
+                    voicelineComponent = voice;
+                    return true; 
+                }
+            }
+            return false;
+        }
     }
 }

@@ -23,18 +23,24 @@ namespace HedgehogUtils.Voicelines
         private bool[] finalBossStartSaid = new bool[23];
         private bool[] finalBossDefeatSaid = new bool[23];
 
+        // Can I do something with stacks to handle conversation voicelines?
+        public delegate void GenericGlobalVoicelineEventHandler(List<NetworkedVoiceline> networkedVoicelines);
         public delegate void StageEventHandler(Stage stage, List<NetworkedVoiceline> networkedVoicelines);
         public delegate void BossEventHandler(BodyIndex boss, List<NetworkedVoiceline> networkedVoicelines);
         public delegate void FinalBossEventHandler(FinalBoss finalBoss, List<NetworkedVoiceline> networkedVoicelines);
+        public delegate void RankingEventHandler(Ranking ranking, List<NetworkedVoiceline> networkedVoicelines);
+        public delegate void RaceEventHandler(Ranking ranking, CharacterBody winner, List<NetworkedVoiceline> networkedVoicelines);
 
         public static event StageEventHandler OnStageStart;
         public static event BossEventHandler OnBossStart;
         public static event BossEventHandler OnBossDefeated;
         public static event FinalBossEventHandler OnFinalBossStart;
         public static event FinalBossEventHandler OnFinalBossDefeated;
+        public static event RankingEventHandler OnTrialComplete;
 
         [Tooltip("Normally, if multiple voiceline characters are responding to the same event, their responses will happen one after another. If they are this far away or greater, they won't be.")]
         public const float nearbyMaxDistance = 60f;
+        public const float nearbyMaxDistanceSqr = nearbyMaxDistance * nearbyMaxDistance;
 
         #region Final Boss Body Indices
         public static BodyIndex mithrix1BodyIndex;
@@ -60,6 +66,7 @@ namespace HedgehogUtils.Voicelines
         public static BodyIndex providence3BodyIndex;
         public static BodyIndex providence4BodyIndex;
         #endregion
+        public static SceneIndex speedTrialSceneIndex;
 
         public static void Initialize()
         {
@@ -81,33 +88,54 @@ namespace HedgehogUtils.Voicelines
             BossGroup.onBossGroupDefeatedServer += BossDefeatedVoicelines;
             EntityStates.SolusHeart.PhasePreFightCutscene.MissionPreFightCutscene.onCutsceneFinished += SolusHeartStartVoicelines;
             EntityStates.ScavMonster.ExitSit.OnExitSit += LunarScavengerStartVoicelines;
+            TrialController.onInstanceDiscovered += SubToTrialController;
+            TrialController.onInstanceLost += UnsubToTrialController;
         }
         public void Start()
         {
             StartCoroutine(StageStartVoicelines());
         }
         #region Global Voiceline Events
+        public void SendGlobalVoicelineEvent(Delegate voicelineEvent, params object[] args)
+        {
+            StartCoroutine(PrepareAndSendVoicelineEventCoroutine(voicelineEvent, args));
+        }
+        private IEnumerator PrepareAndSendVoicelineEventCoroutine(Delegate voicelineEvent, params object[] args)
+        {
+            yield return RefreshNearby();
+            List<VoicelineRequest> voicelineRequests = new List<VoicelineRequest>();
+            SendVoicelineEvent(voicelineEvent, voicelineRequests, args);
+            for (int i = 0; i < voicelineRequests.Count; i++)
+            {
+                // remove low priority
+            }
+            //StaggerVoicelineChunk(voicelineRequests, null);
+        }
+        private void SendVoicelineEvent(Delegate voicelineEvent, params object[] args)
+        {
+            if (voicelineEvent != null)
+            {
+                foreach (Delegate @event in voicelineEvent.GetInvocationList())
+                {
+                    try
+                    {
+                        @event.DynamicInvoke(args);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Error(
+                            $"Exception thrown by : {@event.Method.DeclaringType.Name}.{@event.Method.Name}:\n{e}");
+                    }
+                }
+            }
+        }
         private IEnumerator StageStartVoicelines()
         {
             yield return new WaitForSeconds(3.5f);
             if (Stage.instance && !Stage.instance.usePod)
             {
                 List<NetworkedVoiceline> voicelinesToSend = new List<NetworkedVoiceline>();
-                if (OnStageStart != null)
-                {
-                    foreach (StageEventHandler @event in OnStageStart.GetInvocationList().Cast<StageEventHandler>())
-                    {
-                        try
-                        {
-                            @event(Stage.instance, voicelinesToSend);
-                        }
-                        catch (Exception e)
-                        {
-                            Log.Error(
-                                $"Exception thrown by : {@event.Method.DeclaringType.Name}.{@event.Method.Name}:\n{e}");
-                        }
-                    }
-                }
+                SendVoicelineEvent(OnStageStart, Stage.instance, voicelinesToSend);
                 StartCoroutine(StaggerVoicelines(voicelinesToSend));
             }
         }
@@ -138,7 +166,7 @@ namespace HedgehogUtils.Voicelines
         private void LunarScavengerStartVoicelines(CharacterBody body)
         {
             // Base game uses this to start warbonds on twisted scav except they forget to check if it's specifically twisted scav, so it activates..
-            // .. war bonds everytime a scav stands up even if it isn't the boss. Silly base game bugs
+            // .. war bonds everytime a scav stands up even if it isn't the boss. Silly base game bugs (this bug has been fixed by the HC patch)
             if (lunarScavengerIndices.Contains(body.bodyIndex))
             {
                 SendFinalBossStartEvent(FinalBoss.LunarScavenger);
@@ -275,6 +303,50 @@ namespace HedgehogUtils.Voicelines
             }
             StartCoroutine(StaggerVoicelines(voicelinesToSend, 1.6f));
         }
+        private float trialStartTimer;
+        private void SubToTrialController(TrialController instance)
+        {
+            instance.onTrialStateChangeGlobal += TrialCompleteVoicelines;
+        }
+        private void UnsubToTrialController(TrialController instance)
+        {
+            instance.onTrialStateChangeGlobal -= TrialCompleteVoicelines;
+        }
+        private void TrialCompleteVoicelines(TrialController.TrialControllerState oldState, TrialController.TrialControllerState newState)
+        {
+            if (newState == TrialController.TrialControllerState.InMission) trialStartTimer = DLC4ProgressionController.instance.trialSelector.GetRemainingTrialTimeServer();
+
+            if (newState != TrialController.TrialControllerState.MissionComplete || (Stage.instance && Stage.instance.sceneDef.sceneDefIndex == speedTrialSceneIndex)) return;
+
+            float trialDuration = trialStartTimer - DLC4ProgressionController.instance.trialSelector.GetRemainingTrialTimeServer();
+            Ranking ranking = GetTrialRanking(trialDuration);
+            List<NetworkedVoiceline> voicelinesToSend = new List<NetworkedVoiceline>();
+            if (OnTrialComplete != null)
+            {
+                foreach (RankingEventHandler @event in OnTrialComplete.GetInvocationList().Cast<RankingEventHandler>())
+                {
+                    try
+                    {
+                        @event(ranking, voicelinesToSend);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Error(
+                            $"Exception thrown by : {@event.Method.DeclaringType.Name}.{@event.Method.Name}:\n{e}");
+                    }
+                }
+            }
+            StartCoroutine(StaggerVoicelines(voicelinesToSend, 3f));
+        }
+        public static Ranking GetTrialRanking(float trialDuration)
+        {
+            Ranking ranking = Ranking.D;
+            if (trialDuration < 25) ranking = Ranking.S;
+            else if (trialDuration < 40) ranking = Ranking.A;
+            else if (trialDuration < 65) ranking = Ranking.B;
+            else if (trialDuration < 90) ranking = Ranking.C;
+            return ranking;
+        }
         #endregion
         public IEnumerator RefreshNearby()
         {
@@ -284,7 +356,7 @@ namespace HedgehogUtils.Voicelines
                 voices[i].nearbyVoices.Clear();
                 for (int j = 0; j < voices.Count; j++)
                 {
-                    if (i != j && Vector3.Distance(voices[i].transform.position, voices[j].transform.position) <= nearbyMaxDistance)
+                    if (i != j && (voices[i].transform.position - voices[j].transform.position).sqrMagnitude <= nearbyMaxDistanceSqr)
                     {
                         voices[i].nearbyVoices.Add(voices[j]);
                     }
@@ -342,6 +414,8 @@ namespace HedgehogUtils.Voicelines
             EntityStates.SolusHeart.PhasePreFightCutscene.MissionPreFightCutscene.onCutsceneFinished -= SolusHeartStartVoicelines;
             EntityStates.ScavMonster.ExitSit.OnExitSit -= LunarScavengerStartVoicelines;
             SingletonHelper.Unassign<VoicelineManager>(ref instance, this);
+            TrialController.onInstanceDiscovered -= SubToTrialController;
+            TrialController.onInstanceLost -= UnsubToTrialController;
         }
 
         [SystemInitializer(typeof(BodyCatalog))]
@@ -374,6 +448,11 @@ namespace HedgehogUtils.Voicelines
             providence3BodyIndex = BodyCatalog.FindBodyIndex("ProvDesperationBody");
             providence4BodyIndex = BodyCatalog.FindBodyIndex("ProvFinalBody");
             //BodyCatalog.FindBodyIndex("ER_ProvidenceP1Body")};
+        }
+        [SystemInitializer(typeof(SceneCatalog))]
+        private static void SaveSceneIndices()
+        {
+            speedTrialSceneIndex = SceneCatalog.FindSceneIndex("soul1");
         }
         public static BodyIndex GetBossBodyIndex(BossGroup boss)
         {
@@ -468,6 +547,12 @@ namespace HedgehogUtils.Voicelines
             if (index == providence4BodyIndex) { return FinalBoss.Providence4; }
             return FinalBoss.None;
         }
+        public static bool IsLastPhaseFinalBoss(FinalBoss finalBoss)
+        {
+            return finalBoss == FinalBoss.Mithrix4 || finalBoss == FinalBoss.Voidling3 || finalBoss == FinalBoss.FalseSon3 || finalBoss == FinalBoss.SolusWing ||
+                finalBoss == FinalBoss.SolusHeart3 || finalBoss == FinalBoss.LunarScavenger || finalBoss == FinalBoss.Arraign2 || finalBoss == FinalBoss.AnimaHarvester2 || 
+                finalBoss == FinalBoss.Providence4;
+        }
     }
     public enum FinalBoss : byte
     {
@@ -504,5 +589,39 @@ namespace HedgehogUtils.Voicelines
         PrioritySkill,
         Dialogue,
         PriorityDialogue
+    }
+    public enum Ranking : byte 
+    {
+        D,
+        C,
+        B,
+        A,
+        S
+    }
+    public struct VoicelineRequest : IComparable<VoicelineRequest>
+    {
+        public NetworkedVoiceline[] voicelines;
+        // voiceline components for other contributors in conversation are set when the voiceline request is made
+        // add a way to override delay between lines?
+        public int priority;
+        public bool cancelIfSpeakerIsMissing = true;
+
+        public VoicelineRequest(NetworkedVoiceline networkedVoiceline, int priority = 0)
+        {
+            voicelines = [networkedVoiceline];
+            this.priority = priority;
+        }
+        public VoicelineRequest(NetworkedVoiceline[] networkedVoicelines, int priority = 0)
+        {
+            voicelines = networkedVoicelines;
+            this.priority = priority;
+        }
+
+        public int CompareTo(VoicelineRequest other)
+        {
+            return priority.CompareTo(other.priority);
+        }
+
+        public static implicit operator VoicelineRequest(NetworkedVoiceline networkedVoiceline) => new(networkedVoiceline);
     }
 }

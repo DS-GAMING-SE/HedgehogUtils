@@ -134,7 +134,7 @@ namespace HedgehogUtils.Forms
 
         public virtual void AnnounceTransformation(FormComponent component)
         {
-            if (Config.AnnounceSuperTransformation().Value)
+            if (Config.AnnounceSuperTransformation().Value && form.announceTransformation)
             {
                 if (component.body.master && component.body.master.playerCharacterMasterController && component.body.master.playerCharacterMasterController.networkUser)
                 {

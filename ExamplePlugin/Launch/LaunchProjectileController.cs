@@ -229,7 +229,7 @@ namespace HedgehogUtils.Launch
             attack.attacker = attacker.gameObject;
             attack.isCrit = crit;
             attack.damage = damage;
-            attack.damageType = DamageType.Stun1s;
+            attack.damageType = DamageTypeExtended.HitStun;
             attack.teamIndex = attacker.teamComponent.teamIndex;
             attack.attackerFiltering = AttackerFiltering.NeverHitSelf;
             attack.pushAwayForce = 1500f;

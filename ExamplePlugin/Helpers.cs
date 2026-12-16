@@ -121,7 +121,7 @@ namespace HedgehogUtils
             }
             return null;
         }
-
+        [Tooltip("You can just do ScriptableObject.Instantiate(originDef) to copy a SkillDef of the same type")]
         public static T CopySkillDef<T>(SkillDef originDef) where T : SkillDef
         {
             T skillDef = ScriptableObject.CreateInstance<T>();
@@ -147,6 +147,7 @@ namespace HedgehogUtils
             skillDef.rechargeStock = originDef.rechargeStock;
             skillDef.requiredStock = originDef.requiredStock;
             skillDef.stockToConsume = originDef.stockToConsume;
+            skillDef.dontAllowPastMaxStocks = originDef.dontAllowPastMaxStocks;
 
             skillDef.keywordTokens = originDef.keywordTokens;
 
@@ -159,7 +160,7 @@ namespace HedgehogUtils
 
             return skillDef;
         }
-
+        [Tooltip("You can just do ScriptableObject.Instantiate(originDef) to copy a SkillDef of the same type")]
         public static T CopyBoostSkillDef<T>(Boost.SkillDefs.BoostSkillDef originDef) where T : SkillDef, Boost.SkillDefs.IBoostSkill
         {
             SerializableEntityStateType boostIdle = originDef.boostIdleState;
@@ -170,6 +171,7 @@ namespace HedgehogUtils
             boostDef.boostHUDColor = originDef.boostHUDColor;
             return boostDef;
         }
+        [Tooltip("You can just do ScriptableObject.Instantiate(originDef) to copy a SkillDef of the same type")]
         public static T CopyBoostSkillDef<T>(Boost.SkillDefs.RequiresFormBoostSkillDef originDef) where T : SkillDef, Boost.SkillDefs.IBoostSkill
         {
             SerializableEntityStateType boostIdle = originDef.boostIdleState;
@@ -244,6 +246,18 @@ namespace HedgehogUtils
                 return skin;
             }
             return false;
+        }
+        public static void AddSorted<T>(this List<T> list, T item) where T : IComparable<T>
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (item.CompareTo(list[i]) > 0)
+                {
+                    list.Insert(i, item);
+                    return;
+                }
+            }
+            list.Add(item);
         }
     }
 }

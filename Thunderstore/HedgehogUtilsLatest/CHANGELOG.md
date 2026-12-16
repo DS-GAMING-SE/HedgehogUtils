@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.0.5
+- (- Nerf) Launches now hit-stun enemies instead of properly stunning them. This means the stun effect is weaker overall and won't work on certain enemies
+
+- (Bug Fix) A few niche interactions reliant on being invincible now check for invincibility from forms
+
+- (Internal/Forms) FormDefs now have a boolean for whether they will announce in chat when someone transforms
+
+- (Internal/Voicelines) Added a global voiceline event for completing a Hallowed Concepts trial. This event includes a ranking (from D to S) based on how quickly you completed the trial
+
+### Known Issues
+ - Launch projectiles' values aren't properly networked and don't update after the projectile is spawned. Things like the unique vfx of a crit launch projectile won't update to clients if the values are updated during the launch, such as if you launch a launch projectile
+
 ## v2.0.4
  - (Visuals) Minor visual tweaks to the Super transformation effect
 
@@ -13,9 +25,6 @@
  - (Internal) BoostLogic now caches the utility skill slot on start, so replacing the utility with a whole other GenericSkill shouldn't break things. Probably. Just an idea I had
  - (Internal) Added a new vfx mat, an impact with drawn-in chromatic abberation called chromaImpact
  - (Internal) Added a new generic hidden debuff for setting movement speed to 0
-
-### Known Issues
- - Launch projectiles' values aren't properly networked and don't update after the projectile is spawned. Things like the unique vfx of a crit launch projectile won't update to clients if the values are updated during the launch, such as if you launch a launch projectile
 
 ## v2.0.3
  - (Bug Fix) Fixed transformations not activating for clients in multiplayer

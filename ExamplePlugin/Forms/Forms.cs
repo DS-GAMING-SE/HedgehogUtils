@@ -49,6 +49,7 @@ namespace HedgehogUtils.Forms
             form.formState = formState;
             form.transformState = transformState;
             form.renderDictionary = renderDictionary;
+            if (handlerComponent == null) handlerComponent = typeof(FormHandler);
             if (!typeof(FormHandler).IsAssignableFrom(handlerComponent))
             {
                 Log.Warning("handlerComponent of type "+handlerComponent.Name+" is not assignable from FormHandler.");
@@ -222,10 +223,13 @@ namespace HedgehogUtils.Forms
         [Tooltip("If you will use Super Sonic's animations or stay with default animations.\nSuper Sonic's animations include hovering in his idles, hovering when moving on the ground, replacing his \"falling\" animations with flying, and some animations made under the assumption that his quills are pointed up.")]
         public bool superAnimations;
 
+        [Tooltip("Whether transforming into this form will put a message in chat.")]
+        public bool announceTransformation = true;
+
         [Tooltip("The entity state used by the \"HedgehogUtilsForms\" entity state machine while transformed. Should be a subclass of FormStateBase")]
         public SerializableEntityStateType formState;
 
-        [Tooltip("The entity state used by the \"Body\" entity state machine for the transformation animation that will transition you into the form. Should be a subclass of TransformationBase. If the EntityState is null, the transformation will be instant")]
+        [Tooltip("The entity state used by the \"Body\" entity state machine for the transformation animation that will transition you into the form. Generally, should be a subclass of TransformationBase, but it doesn't have to be. GenericTransformationBase is a convenient place to start if you're not looking for anything in particular. If the EntityState is null, the transformation will be instant")]
         public SerializableEntityStateType transformState;
 
         [Tooltip("Stores the material and mesh changes that will be applied when transforming based on what skin you're using.\nKey is the SkinDef. Render Replacements is a struct containing the RendererInfos and mesh for each renderer on your character. All arrays in the RenderReplacements struct, as well as the defaultRendererInfos of the character, must be the same length. An array can be left null if unneeded.")]
@@ -234,7 +238,7 @@ namespace HedgehogUtils.Forms
         [Tooltip("A render dictionary based on the skin's name (not nameToken). This exists to make it easier for mods to add render replacements without needing to get the skin's SkinDef. If possible, it is recommended to use the SkinDef renderDictionary. This dictionary will be converted into the SkinDef dictionary after the game loads.")]
         public Dictionary<string, RenderReplacements> nameRenderDictionary;
 
-        [Tooltip("The component that will track information about your form, such as whether all necessary items have been collected. This component will be put on a gameObject that will be created at the beginning of every stage and will stay for the duration of the stage.\nIf you're unsure what to put here, use typeof(FormHandler).\nYou can create a subclass of FormHandler and put it here if you want to add code, such as an extra requirement for transforming.")]
+        [Tooltip("The component that will track information about your form, such as whether all necessary items have been collected. This component will be put on a gameObject that will be created at the beginning of every stage and will stay for the duration of the stage.\nIf you're unsure what to put here, just set it to null, and it will default to typeof(FormHandler).\nYou can create a subclass of FormHandler and put it here if you want to add code, such as an extra requirement for transforming.")]
         public Type handlerComponent;
 
         public GameObject handlerPrefab;
